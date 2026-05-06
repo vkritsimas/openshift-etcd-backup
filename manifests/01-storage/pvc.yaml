@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ocp-etcd-backup--nfs-pvc
+  namespace: ocp-etcd-backup
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 6000Gi
+  storageClassName: thin-csi
+  volumeName: ocp-etcd-backup-nfs-pv
+  volumeMode: Filesystem

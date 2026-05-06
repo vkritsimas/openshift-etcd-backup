@@ -1,0 +1,25 @@
+# Backup files - never commit real ETCD backups
+*.db
+*.tar.gz
+*.tgz
+*.zip
+*.bak
+
+# Sensitive files
+*kubeconfig*
+*.key
+*.pem
+*.crt
+*.csr
+*.p12
+*.jks
+*.env
+secrets/
+backup-output/
+backups/
+
+# OS/editor files
+.DS_Store
+.vscode/
+.idea/
+*.swp

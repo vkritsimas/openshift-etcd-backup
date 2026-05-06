@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  annotations:
+    deprecated.daemonset.template.generation: "12"
+  labels:
+    app: etcd-backup
+  name: etcd-backup-daemon
+  namespace: ocp-etcd-backup
+spec:
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: etcd-backup
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2026-03-26T23:00:05Z"
+      creationTimestamp: null
+      labels:
+        app: etcd-backup
+    spec:
+      containers:
+      - command:
+        - /bin/bash
+        - -c
+        - |
+          set -euo pipefail
+
+          echo "========================================"
+          echo "Starting ETCD backup on $(hostname)"
+          echo "Date: $(date)"
+          echo "========================================"
+
+          echo "Cleaning temporary host backup directory before starting"
+          rm -f /home/core/backup/* || true
+
+          echo "Running cluster-backup.sh on node ocp-master-2"
+          oc debug node/ocp-master-2  -- bash -c \
+            'chroot /host /usr/local/bin/cluster-backup.sh /home/core/backup'
+
+          echo "Checking generated backup files in /home/core/backup"
+          ls -lah /home/core/backup/ || true
+
+          shopt -s nullglob
+          files=(/home/core/backup/*)
+
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No backup files found in /home/core/backup"
+            exit 1
+          fi
+
+          echo "Copying backup files to PVC at /etcd-backup"
+          cp -f "${files[@]}" /etcd-backup/
+          sync
+
+          echo "Verifying copied files in /etcd-backup"
+          ls -lah /etcd-backup/
+
+          echo "Removing source files from /home/core/backup after successful copy"
+          rm -f "${files[@]}"
+
+          echo "Deleting old backup files from /etcd-backup (older than 30 days)"
+          find /etcd-backup/ -type f -mtime +30 -print -delete
+
+          echo "Backup completed successfully"
+          echo "========================================"
+
+          # Keep container alive so logs remain accessible and DaemonSet stays stable
+          sleep infinity
+        image: registry.redhat.io/openshift4/ose-cli
+        imagePullPolicy: IfNotPresent
+        name: etcd-backup
+        securityContext:
+          privileged: true
+          runAsUser: 0
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /home/core/backup
+          name: temp-backup
+        - mountPath: /etcd-backup
+          name: etcd-backup
+      dnsPolicy: ClusterFirst
+      hostNetwork: true
+      nodeSelector:
+        kubernetes.io/hostname: ocp-master-2 
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        runAsUser: 0
+      serviceAccount: openshift-backup
+      serviceAccountName: openshift-backup
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/master
+      - effect: NoExecute
+        operator: Exists
+      volumes:
+      - hostPath:
+          path: /home/core/backup
+          type: DirectoryOrCreate
+        name: temp-backup
+      - name: etcd-backup
+        persistentVolumeClaim:
+          claimName: ocp-etcd-backup--nfs-pvc
+  updateStrategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+

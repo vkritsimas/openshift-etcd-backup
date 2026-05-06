@@ -1,0 +1,25 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-backup-cron
+  namespace: ocp-etcd-backup
+spec:
+  schedule: "0 23 * * *"  # Runs every 23:00 pm 
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: openshift-backup
+          containers:
+            - name: restart-daemonset
+              image: registry.redhat.io/openshift4/ose-cli
+              command:
+                - /bin/bash
+                - '-c'
+                - >
+                  oc -n ocp-etcd-backup rollout restart ds/etcd-backup-daemon;
+
