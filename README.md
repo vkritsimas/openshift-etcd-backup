@@ -36,11 +36,51 @@ The manifests create:
 
 ```text
 openshift-etcd-backup/
+├── README.md
+├── LICENSE
+├── .gitignore
+├── docs/
+│   ├── architecture.md
+│   ├── restore-considerations.md
+│   ├── troubleshooting.md
+│   └── security-notes.md
 ├── manifests/
 │   ├── 00-namespace.yaml
 │   ├── 01-storage/
+│   │   ├── pv.yaml
+│   │   └── pvc.yaml
 │   ├── 02-rbac/
-│   └── 03-workloads/
+│   │   ├── serviceaccount.yaml
+│   │   ├── clusterrole.yaml
+│   │   ├── clusterrolebinding.yaml
+│   │   └── scc-clusterrolebinding.yaml
+│   ├── 03-workloads/
+│   │   ├── daemonset-backup.yaml
+│   │   └── cronjob-backup.yaml
+│   └── kustomization.yaml
+├── examples/
+│   ├── nfs-pv-example.yaml
+│   ├── cronjob-schedule-examples.md
+│   └── backup-output-example.txt
 ├── scripts/
-├── docs/
-└── examples/
+│   ├── deploy.sh
+│   ├── check-backups.sh
+│   ├── list-etcd-snapshots.sh
+│   └── cleanup-old-backups.sh
+└── screenshots/
+    └── .gitkeep
+
+
+
+How the Backup Works
+
+This solution is designed to run the ETCD backup from only one selected OpenShift control-plane node.
+
+In an OpenShift cluster, ETCD runs on the control-plane nodes. Although there may be three control-plane nodes, the backup job does not need to run on all of them. A single healthy control-plane node is enough to generate an ETCD snapshot and collect the static Kubernetes resource files.
+
+The backup workload is scheduled to a specific master/control-plane node by using a nodeSelector in the DaemonSet or backup workload manifest.
+
+Example:
+
+nodeSelector:
+  kubernetes.io/hostname: master-0.example.local
